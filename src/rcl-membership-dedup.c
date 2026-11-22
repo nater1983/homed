@@ -1,5 +1,7 @@
 #include "rcl-membership-dedup.h"
 
+#include <string.h>
+
 struct _RclMembershipDedup {
     GHashTable *pairs;
 };
