@@ -1,6 +1,7 @@
 #include "rcl-varlink.h"
 #include "config.h"
 #include "rcl-nss.h"
+#include "rcl-membership-dedup.h"
 #include "rcl-varlink-server.h"
 #include "rcl-varlink-protocol.h"
 
@@ -423,10 +424,15 @@ user_identity_free(gpointer data)
 }
 
 static void
-add_membership(GPtrArray *memberships, const gchar *user_name,
-               const gchar *group_name)
+add_membership(GPtrArray *memberships, RclMembershipDedup *dedup,
+               const gchar *user_name, const gchar *group_name)
 {
-    Membership *membership = g_new0(Membership, 1);
+    Membership *membership;
+
+    if (!rcl_membership_dedup_add(dedup, user_name, group_name))
+        return;
+
+    membership = g_new0(Membership, 1);
 
     membership->user_name = g_strdup(user_name);
     membership->group_name = g_strdup(group_name);
@@ -475,6 +481,7 @@ get_memberships(JsonObject *parameters, GOutputStream *output,
     gchar *user_name = g_strdup(requested_user);
     gchar *group_name = g_strdup(requested_group);
     GPtrArray *memberships = g_ptr_array_new_with_free_func(membership_free);
+    RclMembershipDedup *dedup = rcl_membership_dedup_new();
     struct passwd *user = NULL;
     struct group *group = NULL;
     gboolean success;
@@ -499,6 +506,7 @@ get_memberships(JsonObject *parameters, GOutputStream *output,
         g_free(user_name);
         g_free(resolved_user_name);
         g_ptr_array_unref(memberships);
+    rcl_membership_dedup_free(dedup);
         return send_error(output, USER_DATABASE ".NoRecordFound", error);
     }
 
@@ -515,7 +523,7 @@ get_memberships(JsonObject *parameters, GOutputStream *output,
             goto nss_unavailable;
         }
         if (is_member)
-            add_membership(memberships, resolved_user, resolved_group);
+            add_membership(memberships, dedup, resolved_user, resolved_group);
 
         g_free(resolved_group);
     } else if (user != NULL) {
