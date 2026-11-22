@@ -2,6 +2,7 @@ homed_sources = files(
   'main.c',
   'rcl-home.c',
   'rcl-nss.c',
+  'rcl-membership-dedup.c',
   'rcl-varlink.c',
   'rcl-varlink-limits.c',
   'rcl-varlink-worker.c',
