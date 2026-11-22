@@ -506,7 +506,7 @@ get_memberships(JsonObject *parameters, GOutputStream *output,
         g_free(user_name);
         g_free(resolved_user_name);
         g_ptr_array_unref(memberships);
-    rcl_membership_dedup_free(dedup);
+        rcl_membership_dedup_free(dedup);
         return send_error(output, USER_DATABASE ".NoRecordFound", error);
     }
 
@@ -539,7 +539,7 @@ get_memberships(JsonObject *parameters, GOutputStream *output,
             struct group *entry = getgrgid(gid);
             if (entry != NULL) {
                 gchar *resolved_group = g_strdup(entry->gr_name);
-                add_membership(memberships, resolved_user, resolved_group);
+                add_membership(memberships, dedup, resolved_user, resolved_group);
                 g_free(resolved_group);
             }
         }
@@ -568,7 +568,7 @@ get_memberships(JsonObject *parameters, GOutputStream *output,
                 goto nss_unavailable;
             }
             if (is_member)
-                add_membership(memberships, identity->name, target_group);
+                add_membership(memberships, dedup, identity->name, target_group);
         }
         g_free(target_group);
         g_ptr_array_unref(users);
@@ -576,6 +576,7 @@ get_memberships(JsonObject *parameters, GOutputStream *output,
 
     success = send_memberships(memberships, output, error);
     g_ptr_array_unref(memberships);
+    rcl_membership_dedup_free(dedup);
     g_free(group_name);
     g_free(user_name);
     g_free(resolved_user_name);
@@ -583,6 +584,7 @@ get_memberships(JsonObject *parameters, GOutputStream *output,
 
 nss_unavailable:
     g_ptr_array_unref(memberships);
+    rcl_membership_dedup_free(dedup);
     g_free(group_name);
     g_free(user_name);
     g_free(resolved_user_name);
