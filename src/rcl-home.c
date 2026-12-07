@@ -122,7 +122,7 @@ return_user_record(RclHome *self, GDBusMethodInvocation *inv, const struct passw
     const HomeEntry *home = g_hash_table_lookup(self->homes_by_uid,
                                                GUINT_TO_POINTER((guint) user->pw_uid));
     g_autofree gchar *json = user_record_json(user);
-    g_dbus_method_invocation_return_value(inv, g_variant_new("(sbo)", json, FALSE, home->path));
+    g_dbus_method_invocation_return_value(inv, g_variant_new("(sbo)", json, TRUE, home->path));
 }
 
 static void return_user_record_by_pid(GDBusMethodInvocation *inv, const struct passwd *pw) {
@@ -187,8 +187,17 @@ static void method_call_unlocked(const gchar *method, GVariant *params, const gu
                                  GDBusMethodInvocation *inv, gpointer data) {
     RclHome *self = data; struct passwd *pw = NULL;
     if (g_str_equal(method, "GetUserRecordByUID")) {
-        guint uid; g_variant_get(params,"(u)",&uid); pw=getpwuid((uid_t)uid);
-        if (pw) { return_user_record(self,inv,pw); return; } goto no_home;
+        guint uid;
+        g_variant_get(params, "(u)", &uid);
+        if (uid == G_MAXUINT32) {
+            g_dbus_method_invocation_return_dbus_error(inv,
+                "org.freedesktop.DBus.Error.InvalidArgs",
+                "The UID value is invalid");
+            return;
+        }
+        pw = getpwuid((uid_t) uid);
+        if (pw) { return_user_record(self, inv, pw); return; }
+        goto no_home;
     }
     if (g_str_equal(method, "GetUserRecordByName")) {
         const gchar *name; g_variant_get(params,"(&s)",&name);
@@ -207,10 +216,19 @@ static void method_call_unlocked(const gchar *method, GVariant *params, const gu
         return_home(inv,pw,TRUE); return;
     }
     if (g_str_equal(method, "GetHomeByUID")) {
-        guint uid; GError *e=NULL; g_variant_get(params,"(u)",&uid); pw=getpwuid((uid_t)uid);
+        guint uid;
+        GError *e = NULL;
+        g_variant_get(params, "(u)", &uid);
+        if (uid == G_MAXUINT32) {
+            g_dbus_method_invocation_return_dbus_error(inv,
+                "org.freedesktop.DBus.Error.InvalidArgs",
+                "The UID value is invalid");
+            return;
+        }
+        pw = getpwuid((uid_t) uid);
         if (!pw) goto no_home;
-        if (!register_home_entry(self,pw,&e)) { g_dbus_method_invocation_return_gerror(inv,e); g_clear_error(&e); return; }
-        return_home(inv,pw,FALSE); return;
+        if (!register_home_entry(self, pw, &e)) { g_dbus_method_invocation_return_gerror(inv, e); g_clear_error(&e); return; }
+        return_home(inv, pw, FALSE); return;
     }
     if (g_str_equal(method, "ListHomes")) {
         GVariantBuilder b; GError *e=NULL; g_variant_builder_init(&b,G_VARIANT_TYPE("a(susussso)"));
