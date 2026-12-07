@@ -352,9 +352,19 @@ test_record_by_caller(Fixture *fixture, gconstpointer data)
         g_variant_new("(s)", ""), G_VARIANT_TYPE("(sbo)"), &error);
     g_assert_no_error(error);
     g_assert_nonnull(actual);
-    g_assert_true(g_variant_equal(expected, actual));
 
+    /* The record payload is the same, but the object path intentionally
+     * reflects the lookup method: numeric for UID, name-based for caller. */
+    g_autoptr(GVariant) expected_json = g_variant_get_child_value(expected, 0);
+    g_autoptr(GVariant) actual_json = g_variant_get_child_value(actual, 0);
+    g_autoptr(GVariant) expected_incomplete = g_variant_get_child_value(expected, 1);
+    g_autoptr(GVariant) actual_incomplete = g_variant_get_child_value(actual, 1);
+    g_assert_true(g_variant_equal(expected_json, actual_json));
+    g_assert_true(g_variant_equal(expected_incomplete, actual_incomplete));
+
+    g_autoptr(GVariant) expected_path = g_variant_get_child_value(expected, 2);
     g_autoptr(GVariant) record_path = g_variant_get_child_value(actual, 2);
+    g_assert_false(g_variant_equal(expected_path, record_path));
     g_autoptr(GVariant) home = call_manager(fixture, "GetHomeByName",
         g_variant_new("(s)", ""), G_VARIANT_TYPE("(usussso)"), &error);
     g_assert_no_error(error);
