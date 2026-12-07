@@ -24,7 +24,7 @@ The manager currently implements:
 | --- | --- |
 | `GetHomeByName` | Look up an NSS account by user name. |
 | `GetHomeByUID` | Look up an NSS account by numeric UID. |
-| `ListHomes` | Enumerate accounts discovered through NSS. |
+| `ListHomes` | Enumerate accounts discovered through NSS; this is not limited to accounts with storage managed by homed. |
 | `GetUserRecordByName` | Return a user record by user name. |
 | `GetUserRecordByUID` | Return a user record by numeric UID. |
 | `GetUserRecordByPID` | Resolve the real UID of a process and return its user record. |
@@ -41,6 +41,8 @@ The system-bus policy reserves ownership of `org.freedesktop.home1` for root and
 User records contain the NSS-derived fields `userName`, `uid`, `gid`, `realName`, `homeDirectory`, `shell`, `service`, and `disposition`. D-Bus records identify their source as `nss`.
 
 In the 0.4 release series, `GetUserRecordByName` and `GetUserRecordByUID` return the upstream `sbo` signature: a JSON user record, the `incomplete` flag, and a Home object path. Clients using the previous `a{sv}b` reply must decode the JSON string. The homed-specific `GetUserRecordByPID` still returns `a{sv}b`. Home objects also provide the read-only `UnixRecord` and `UserRecord` properties.
+
+The D-Bus `GetUserRecordByName`, `GetUserRecordByUID`, and Home `UserRecord` property replies set `incomplete=true`: NSS records expose regular account fields but do not include the privileged section. The separate `GetUserRecordByPID` method is a homed-specific extension, not a method in the upstream `org.freedesktop.home1.Manager` interface; it returns an `a{sv}` record and an incomplete flag. The UID lookup methods reject the reserved `UINT32_MAX` value as `org.freedesktop.DBus.Error.InvalidArgs`.
 
 An empty name in `GetHomeByName` or `GetUserRecordByName` looks up the calling user's NSS account.
 
