@@ -427,6 +427,30 @@ test_invalid_uids(Fixture *fixture, gconstpointer data)
 }
 
 static void
+test_invalid_user_names(Fixture *fixture, gconstpointer data)
+{
+    const gchar *invalid_names[] = { "bad/name", "bad.name", "123", "-invalid" };
+    const gchar *methods[] = { "GetUserRecordByName", "GetHomeByName" };
+    const GVariantType *types[] = {
+        G_VARIANT_TYPE("(sbo)"), G_VARIANT_TYPE("(usussso)")
+    };
+    (void) data;
+
+    for (guint i = 0; i < G_N_ELEMENTS(methods); i++) {
+        for (guint j = 0; j < G_N_ELEMENTS(invalid_names); j++) {
+            g_autoptr(GError) error = NULL;
+            g_autoptr(GVariant) reply = call_manager(fixture, methods[i],
+                g_variant_new("(s)", invalid_names[j]), types[i], &error);
+            g_assert_null(reply);
+            g_assert_nonnull(error);
+            g_assert_true(g_dbus_error_is_remote_error(error));
+            g_autofree gchar *name = g_dbus_error_get_remote_error(error);
+            g_assert_cmpstr(name, ==, "org.freedesktop.DBus.Error.InvalidArgs");
+        }
+    }
+}
+
+static void
 test_missing_user(Fixture *fixture, gconstpointer data)
 {
     GError *error = NULL;
@@ -797,6 +821,8 @@ main(int argc, char **argv)
                test_invalid_pids, teardown);
     g_test_add("/dbus/invalid-uids", Fixture, NULL, setup,
                test_invalid_uids, teardown);
+    g_test_add("/dbus/invalid-user-names", Fixture, NULL, setup,
+               test_invalid_user_names, teardown);
     g_test_add("/dbus/missing-user", Fixture, NULL, setup,
                test_missing_user, teardown);
     g_test_add("/dbus/list-homes", Fixture, NULL, setup,
