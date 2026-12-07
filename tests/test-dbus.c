@@ -455,7 +455,7 @@ test_missing_user(Fixture *fixture, gconstpointer data)
 {
     GError *error = NULL;
     GVariant *reply = call_manager(fixture, "GetUserRecordByName",
-        g_variant_new("(s)", "homed-test-user-that-does-not-exist"),
+        g_variant_new("(s)", "homed-no-such-user"),
         G_VARIANT_TYPE("(sbo)"), &error);
     (void) data;
     g_assert_null(reply);
