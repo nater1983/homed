@@ -374,6 +374,12 @@ test_record_by_pid(Fixture *fixture, gconstpointer data)
     g_assert_no_error(error);
     g_assert_nonnull(reply);
     g_assert_true(g_variant_is_of_type(reply, G_VARIANT_TYPE("(a{sv}b)")));
+    g_autoptr(GVariant) record = g_variant_get_child_value(reply, 0);
+    const gchar *disposition = NULL;
+    g_assert_true(g_variant_lookup(record, "disposition", "&s", &disposition));
+    const gchar *expected = (getuid() == 0 || getuid() == 65534) ? "intrinsic" :
+        getuid() < 1000 ? "system" : "regular";
+    g_assert_cmpstr(disposition, ==, expected);
     g_variant_unref(reply);
 }
 
