@@ -640,15 +640,8 @@ test_read_only_home_property(Fixture *fixture, gconstpointer data)
 static void
 test_unsupported_home_operations(Fixture *fixture, gconstpointer data)
 {
-    static const struct {
-        const gchar *name;
-        GVariant *(*parameters)(void);
-    } operations[] = {
-        { "Activate", NULL },
-        { "Deactivate", NULL },
-        { "Lock", NULL },
-        { "Unlock", NULL },
-        { "Resize", NULL }
+    static const gchar *operations[] = {
+        "Activate", "Deactivate", "Lock", "Unlock", "Resize"
     };
     GError *error = NULL;
     GVariant *home = call_manager(fixture, "GetHomeByName",
@@ -664,12 +657,16 @@ test_unsupported_home_operations(Fixture *fixture, gconstpointer data)
 
     for (guint i = 0; i < G_N_ELEMENTS(operations); i++) {
         GVariant *reply;
+        GVariant *parameters = NULL;
         gchar *remote_name;
 
-        GVariant *parameters = g_str_equal(operations[i].name, "Resize")
-            ? g_variant_new("(t)", (guint64) 0) : NULL;
+        if (g_str_equal(operations[i], "Activate") ||
+            g_str_equal(operations[i], "Unlock"))
+            parameters = g_variant_new("(s)", "");
+        else if (g_str_equal(operations[i], "Resize"))
+            parameters = g_variant_new("(ts)", (guint64) 0, "");
         reply = g_dbus_connection_call_sync(fixture->client, BUS_NAME, path,
-            "org.freedesktop.home1.Home", operations[i].name, parameters,
+            "org.freedesktop.home1.Home", operations[i], parameters,
             NULL, G_DBUS_CALL_FLAGS_NONE, 5000, NULL, &error);
         g_assert_null(reply);
         g_assert_nonnull(error);
