@@ -281,7 +281,7 @@ home_record_property(uid_t uid, gboolean json, GError **error)
                                    "No NSS account exists for this home", NULL);
     else if (json) {
         g_autofree gchar *record = user_record_json(user);
-        value = g_variant_new("(sb)", record, FALSE);
+        value = g_variant_new("(sb)", record, TRUE);
     } else {
         value = g_variant_new("(suusss)", user->pw_name ? user->pw_name : "",
                               (guint32) user->pw_uid, (guint32) user->pw_gid,
