@@ -6,6 +6,8 @@
 #include <string.h>
 #include <stdio.h>
 #include <sys/stat.h>
+#include <utmpx.h>
+#include <limits.h>
 #include <unistd.h>
 
 #define OBJECT_PATH "/org/freedesktop/home1"
@@ -45,6 +47,28 @@ static const gchar xml[] =
 "<signal name='Changed'/><signal name='Removed'/></interface></node>";
 
 static gchar *home_object_path(uid_t uid) { return g_strdup_printf("/org/freedesktop/home1/home/_%u", (guint) uid); }
+
+static gboolean valid_user_name(const gchar *name) {
+    long login_name_max;
+    gsize length;
+
+    if (name == NULL || !g_ascii_isalpha(name[0]) && name[0] != '_')
+        return FALSE;
+
+    for (const gchar *p = name + 1; *p != '\0'; p++)
+        if (!g_ascii_isalnum(*p) && *p != '_' && *p != '-')
+            return FALSE;
+
+    length = strlen(name);
+    login_name_max = sysconf(_SC_LOGIN_NAME_MAX);
+    if (login_name_max <= 0)
+        login_name_max = NAME_MAX;
+
+    return length <= (gsize) login_name_max &&
+           length <= NAME_MAX &&
+           length < sizeof(((struct utmpx *) 0)->ut_user);
+}
+
 
 /*
  * This is an availability check for conventional NSS home directories.
@@ -337,6 +361,12 @@ static void method_call(GDBusConnection *conn, const gchar *sender,
             }
             g_variant_get(reply, "(u)", &caller_uid);
             lookup_uid = &caller_uid;
+        }
+        else if (!valid_user_name(name)) {
+            g_dbus_method_invocation_return_dbus_error(inv,
+                "org.freedesktop.DBus.Error.InvalidArgs",
+                "The user name is invalid");
+            return;
         }
     }
     if (!rcl_nss_lock_timeout(1000)) {
