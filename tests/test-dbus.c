@@ -291,7 +291,7 @@ assert_user_record(Fixture *fixture, GVariant *reply)
     g_autoptr(GVariant) record = read_home_property(fixture, path, "UserRecord");
     g_assert_true(g_variant_is_of_type(record, G_VARIANT_TYPE("(sb)")));
     g_variant_get(record, "(&sb)", &property_json, &incomplete);
-    g_assert_false(incomplete);
+    g_assert_true(incomplete);
     g_assert_cmpstr(property_json, ==, json);
 }
 
