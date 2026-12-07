@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Runtime validation: user reports ten consecutive days of reliable operation on the Slackware host `dad` as of 2026-12-06. This records field experience and does not replace the release test suite or final security review.
+
 ## 0.4.rc1 — 2026-11-26
 
 - Classify NSS-backed user records by UID instead of marking every account regular: root/nobody are intrinsic, low-UID service accounts are system, and login accounts are regular; add regression tests.
