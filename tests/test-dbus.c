@@ -605,8 +605,8 @@ test_unsupported_home_operation(Fixture *fixture, gconstpointer data)
     path_value = g_variant_get_child_value(home, 6);
     path = g_variant_get_string(path_value, NULL);
     reply = g_dbus_connection_call_sync(fixture->client, BUS_NAME, path,
-        "org.freedesktop.home1.Home", "Activate", NULL, NULL,
-        G_DBUS_CALL_FLAGS_NONE, 5000, NULL, &error);
+        "org.freedesktop.home1.Home", "Activate", g_variant_new("(s)", ""),
+        NULL, G_DBUS_CALL_FLAGS_NONE, 5000, NULL, &error);
     g_assert_null(reply);
     g_assert_nonnull(error);
     remote_name = g_dbus_error_get_remote_error(error);
