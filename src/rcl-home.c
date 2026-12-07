@@ -52,7 +52,7 @@ static gboolean valid_user_name(const gchar *name) {
     long login_name_max;
     gsize length;
 
-    if (name == NULL || !g_ascii_isalpha(name[0]) && name[0] != '_')
+    if (name == NULL || (!g_ascii_isalpha(name[0]) && name[0] != '_'))
         return FALSE;
 
     for (const gchar *p = name + 1; *p != '\0'; p++)
