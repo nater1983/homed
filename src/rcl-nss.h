@@ -14,4 +14,5 @@ void rcl_nss_test_set_callback(RclNssTestCallback callback);
 void rcl_nss_unlock(void);
 
 const gchar *rcl_nss_user_shell(const struct passwd *user);
+const gchar *rcl_nss_user_disposition(const struct passwd *user);
 JsonObject *rcl_nss_user_record(const struct passwd *user, const gchar *service);
