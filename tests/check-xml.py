@@ -76,9 +76,22 @@ for path in sys.argv[1:]:
                            if arg.get("direction") == "out")
             if actual != expected_out:
                 raise SystemExit(f"{name} outputs {actual!r}, expected {expected_out!r}")
-        for name in ("Activate", "Deactivate", "Lock", "Unlock", "Resize"):
-            if home.find(f"method[@name='{name}']") is None:
+        required_home_inputs = {
+            "Activate": ("s",),
+            "Deactivate": (),
+            "Lock": (),
+            "Unlock": ("s",),
+            "Resize": ("t", "s"),
+        }
+        for name, expected_in in required_home_inputs.items():
+            method = home.find(f"method[@name='{name}']")
+            if method is None:
                 raise SystemExit(f"missing Home.{name}")
+            actual = tuple(arg.get("type") for arg in method.findall("arg")
+                           if arg.get("direction", "in") == "in")
+            if actual != expected_in:
+                raise SystemExit(
+                    f"Home.{name} inputs {actual!r}, expected {expected_in!r}")
         for name in ("Changed", "Removed"):
             if home.find(f"signal[@name='{name}']") is None:
                 raise SystemExit(f"missing Home.{name} signal")
