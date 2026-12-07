@@ -40,10 +40,10 @@ static const gchar xml[] =
 "</interface><interface name='org.freedesktop.home1.Home'>"
 "<method name='Activate'><arg name='secret' type='s' direction='in'/></method><method name='Deactivate'/><method name='Lock'/><method name='Unlock'><arg name='secret' type='s' direction='in'/></method>"
 "<method name='Resize'><arg name='disk_size' type='t' direction='in'/><arg name='secret' type='s' direction='in'/></method>"
-"<property name='UserName' type='s' access='read'/><property name='UID' type='u' access='read'/><property name='GID' type='u' access='read'/>"
+"<property name='UserName' type='s' access='read'><annotation name='org.freedesktop.DBus.Property.EmitsChangedSignal' value='const'/></property><property name='UID' type='u' access='read'/><property name='GID' type='u' access='read'/>"
 "<property name='RealName' type='s' access='read'/><property name='HomeDirectory' type='s' access='read'/><property name='Shell' type='s' access='read'/>"
-"<property name='State' type='s' access='read'/><property name='Service' type='s' access='read'/>"
-"<property name='UnixRecord' type='(suusss)' access='read'/><property name='UserRecord' type='(sb)' access='read'/>"
+"<property name='State' type='s' access='read'><annotation name='org.freedesktop.DBus.Property.EmitsChangedSignal' value='false'/></property><property name='Service' type='s' access='read'/>"
+"<property name='UnixRecord' type='(suusss)' access='read'/><property name='UserRecord' type='(sb)' access='read'><annotation name='org.freedesktop.DBus.Property.EmitsChangedSignal' value='invalidates'/></property>"
 "<signal name='Changed'/><signal name='Removed'/></interface></node>";
 
 static gchar *
