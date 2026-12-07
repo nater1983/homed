@@ -21,8 +21,8 @@ struct _RclHome {
 };
 typedef struct {
     uid_t uid; gid_t gid;
-    gchar *name, *real_name, *home_directory, *shell, *path;
-    guint registration_id;
+    gchar *name, *real_name, *home_directory, *shell, *name_path, *uid_path;
+    guint name_registration_id, uid_registration_id;
 } HomeEntry;
 
 static void home_method_call(GDBusConnection *, const gchar *, const gchar *, const gchar *, const gchar *, GVariant *, GDBusMethodInvocation *, gpointer);
@@ -46,7 +46,31 @@ static const gchar xml[] =
 "<property name='UnixRecord' type='(suusss)' access='read'/><property name='UserRecord' type='(sb)' access='read'/>"
 "<signal name='Changed'/><signal name='Removed'/></interface></node>";
 
-static gchar *home_object_path(uid_t uid) { return g_strdup_printf("/org/freedesktop/home1/home/_%u", (guint) uid); }
+static gchar *
+home_name_object_path(const gchar *name)
+{
+    GString *path = g_string_new("/org/freedesktop/home1/home/");
+
+    if (name == NULL || *name == '\0') {
+        g_string_append_c(path, '_');
+        return g_string_free(path, FALSE);
+    }
+
+    for (const guchar *p = (const guchar *) name; *p != '\0'; p++) {
+        if (g_ascii_isalpha(*p) || (p != (const guchar *) name && g_ascii_isdigit(*p)))
+            g_string_append_c(path, (gchar) *p);
+        else
+            g_string_append_printf(path, "_%02x", *p);
+    }
+
+    return g_string_free(path, FALSE);
+}
+
+static gchar *
+home_uid_object_path(uid_t uid)
+{
+    return g_strdup_printf("/org/freedesktop/home1/home/%u", (guint) uid);
+}
 
 static gboolean valid_user_name(const gchar *name) {
     long login_name_max;
@@ -90,7 +114,8 @@ static const gchar *home_state(const gchar *home_directory) {
 }
 static void home_entry_free(gpointer data) {
     HomeEntry *h = data; if (!h) return;
-    g_free(h->name); g_free(h->real_name); g_free(h->home_directory); g_free(h->shell); g_free(h->path); g_free(h);
+    g_free(h->name); g_free(h->real_name); g_free(h->home_directory); g_free(h->shell);
+    g_free(h->name_path); g_free(h->uid_path); g_free(h);
 }
 static const GDBusInterfaceVTable home_vtable = { .method_call = home_method_call, .get_property = home_get_property };
 
@@ -102,16 +127,29 @@ static gboolean register_home_entry(RclHome *self, const struct passwd *pw, GErr
     h->name = g_strdup(pw->pw_name ? pw->pw_name : "");
     h->real_name = g_strdup(pw->pw_gecos ? pw->pw_gecos : "");
     h->home_directory = g_strdup(pw->pw_dir ? pw->pw_dir : "");
-    h->shell = g_strdup(rcl_nss_user_shell(pw)); h->path = home_object_path(pw->pw_uid);
-    h->registration_id = g_dbus_connection_register_object(self->connection, h->path,
+    h->shell = g_strdup(rcl_nss_user_shell(pw));
+    h->name_path = home_name_object_path(h->name);
+    h->uid_path = home_uid_object_path(h->uid);
+    h->name_registration_id = g_dbus_connection_register_object(self->connection, h->name_path,
         self->node->interfaces[1], &home_vtable, h, NULL, error);
-    if (!h->registration_id) { home_entry_free(h); return FALSE; }
+    if (!h->name_registration_id) { home_entry_free(h); return FALSE; }
+    h->uid_registration_id = g_dbus_connection_register_object(self->connection, h->uid_path,
+        self->node->interfaces[1], &home_vtable, h, NULL, error);
+    if (!h->uid_registration_id) {
+        g_dbus_connection_unregister_object(self->connection, h->name_registration_id);
+        h->name_registration_id = 0;
+        home_entry_free(h);
+        return FALSE;
+    }
     g_ptr_array_add(self->homes, h); g_hash_table_insert(self->homes_by_uid, key, h);
     return TRUE;
 }
 
-static void return_home(GDBusMethodInvocation *inv, const struct passwd *pw, gboolean by_name) {
-    gchar *path = home_object_path(pw->pw_uid);
+static void return_home(RclHome *self, GDBusMethodInvocation *inv,
+                        const struct passwd *pw, gboolean by_name) {
+    HomeEntry *home = g_hash_table_lookup(self->homes_by_uid,
+                                          GUINT_TO_POINTER((guint) pw->pw_uid));
+    const gchar *path = by_name ? home->name_path : home->uid_path;
     const gchar *gecos = pw->pw_gecos ? pw->pw_gecos : "";
     const gchar *state = home_state(pw->pw_dir);
     if (by_name)
@@ -122,7 +160,6 @@ static void return_home(GDBusMethodInvocation *inv, const struct passwd *pw, gbo
         g_dbus_method_invocation_return_value(inv, g_variant_new("(ssussso)",
             pw->pw_name ? pw->pw_name : "", state, (guint32)pw->pw_gid,
             gecos, pw->pw_dir ? pw->pw_dir : "", rcl_nss_user_shell(pw), path));
-    g_free(path);
 }
 
 static gchar *
@@ -134,7 +171,8 @@ user_record_json(const struct passwd *user)
 }
 
 static void
-return_user_record(RclHome *self, GDBusMethodInvocation *inv, const struct passwd *user)
+return_user_record(RclHome *self, GDBusMethodInvocation *inv,
+                   const struct passwd *user, gboolean by_uid)
 {
     g_autoptr(GError) error = NULL;
 
@@ -146,7 +184,7 @@ return_user_record(RclHome *self, GDBusMethodInvocation *inv, const struct passw
     const HomeEntry *home = g_hash_table_lookup(self->homes_by_uid,
                                                GUINT_TO_POINTER((guint) user->pw_uid));
     g_autofree gchar *json = user_record_json(user);
-    g_dbus_method_invocation_return_value(inv, g_variant_new("(sbo)", json, TRUE, home->path));
+    g_dbus_method_invocation_return_value(inv, g_variant_new("(sbo)", json, TRUE, by_uid ? home->uid_path : home->name_path));
 }
 
 static void return_user_record_by_pid(GDBusMethodInvocation *inv, const struct passwd *pw) {
@@ -220,13 +258,13 @@ static void method_call_unlocked(const gchar *method, GVariant *params, const gu
             return;
         }
         pw = getpwuid((uid_t) uid);
-        if (pw) { return_user_record(self, inv, pw); return; }
+        if (pw) { return_user_record(self, inv, pw, TRUE); return; }
         goto no_home;
     }
     if (g_str_equal(method, "GetUserRecordByName")) {
         const gchar *name; g_variant_get(params,"(&s)",&name);
         pw = caller_uid != NULL ? getpwuid((uid_t) *caller_uid) : getpwnam(name);
-        if (pw) { return_user_record(self,inv,pw); return; } goto no_home;
+        if (pw) { return_user_record(self,inv,pw, FALSE); return; } goto no_home;
     }
     if (g_str_equal(method, "GetUserRecordByPID")) {
         guint pid; g_variant_get(params,"(u)",&pid); pw=passwd_for_pid(pid);
@@ -237,7 +275,7 @@ static void method_call_unlocked(const gchar *method, GVariant *params, const gu
         pw = caller_uid != NULL ? getpwuid((uid_t) *caller_uid) : getpwnam(name);
         if (!pw) goto no_home;
         if (!register_home_entry(self,pw,&e)) { g_dbus_method_invocation_return_gerror(inv,e); g_clear_error(&e); return; }
-        return_home(inv,pw,TRUE); return;
+        return_home(self, inv, pw, TRUE); return;
     }
     if (g_str_equal(method, "GetHomeByUID")) {
         guint uid;
@@ -252,21 +290,21 @@ static void method_call_unlocked(const gchar *method, GVariant *params, const gu
         pw = getpwuid((uid_t) uid);
         if (!pw) goto no_home;
         if (!register_home_entry(self, pw, &e)) { g_dbus_method_invocation_return_gerror(inv, e); g_clear_error(&e); return; }
-        return_home(inv, pw, FALSE); return;
+        return_home(self, inv, pw, FALSE); return;
     }
     if (g_str_equal(method, "ListHomes")) {
         GVariantBuilder b; GError *e=NULL; g_variant_builder_init(&b,G_VARIANT_TYPE("a(susussso)"));
         setpwent();
         while ((pw=getpwent()) != NULL) {
-            gchar *path=home_object_path(pw->pw_uid);
             if (!register_home_entry(self,pw,&e)) {
-                g_free(path); endpwent(); g_variant_builder_clear(&b);
+                endpwent(); g_variant_builder_clear(&b);
                 g_dbus_method_invocation_return_gerror(inv,e); g_clear_error(&e); return;
             }
+            HomeEntry *home = g_hash_table_lookup(self->homes_by_uid,
+                                                  GUINT_TO_POINTER((guint) pw->pw_uid));
             g_variant_builder_add(&b,"(susussso)",pw->pw_name ? pw->pw_name : "",
                 (guint32)pw->pw_uid,home_state(pw->pw_dir),(guint32)pw->pw_gid,pw->pw_gecos ? pw->pw_gecos : "",
-                pw->pw_dir ? pw->pw_dir : "",rcl_nss_user_shell(pw),path);
-            g_free(path);
+                pw->pw_dir ? pw->pw_dir : "",rcl_nss_user_shell(pw),home->name_path);
         }
         endpwent(); g_dbus_method_invocation_return_value(inv,g_variant_new("(a(susussso))",&b)); return;
     }
@@ -391,7 +429,11 @@ void rcl_home_free(RclHome *self) {
     if (!self) return;
     if (self->connection) {
         if (self->registration_id) g_dbus_connection_unregister_object(self->connection,self->registration_id);
-        for (guint i=0;i<self->homes->len;i++) { HomeEntry *h=g_ptr_array_index(self->homes,i); if (h->registration_id) g_dbus_connection_unregister_object(self->connection,h->registration_id); }
+        for (guint i=0;i<self->homes->len;i++) {
+            HomeEntry *h=g_ptr_array_index(self->homes,i);
+            if (h->name_registration_id) g_dbus_connection_unregister_object(self->connection,h->name_registration_id);
+            if (h->uid_registration_id) g_dbus_connection_unregister_object(self->connection,h->uid_registration_id);
+        }
         g_object_unref(self->connection);
     }
     g_hash_table_unref(self->homes_by_uid); g_ptr_array_unref(self->homes); g_dbus_node_info_unref(self->node); g_free(self);
@@ -410,9 +452,13 @@ gboolean rcl_home_register(RclHome *self,GDBusConnection *connection,GError **er
         }
         for (guint i = 0; i < self->homes->len; i++) {
             HomeEntry *h = g_ptr_array_index(self->homes, i);
-            if (h->registration_id) {
-                g_dbus_connection_unregister_object(self->connection, h->registration_id);
-                h->registration_id = 0;
+            if (h->name_registration_id) {
+                g_dbus_connection_unregister_object(self->connection, h->name_registration_id);
+                h->name_registration_id = 0;
+            }
+            if (h->uid_registration_id) {
+                g_dbus_connection_unregister_object(self->connection, h->uid_registration_id);
+                h->uid_registration_id = 0;
             }
         }
         g_hash_table_remove_all(self->homes_by_uid);
@@ -426,7 +472,17 @@ gboolean rcl_home_register(RclHome *self,GDBusConnection *connection,GError **er
     setpwent();
     while ((pw=getpwent())!=NULL) if (!register_home_entry(self,pw,error)) {
         endpwent(); rcl_nss_unlock(); g_dbus_connection_unregister_object(connection,self->registration_id); self->registration_id=0;
-        for (guint i=0;i<self->homes->len;i++) { HomeEntry *h=g_ptr_array_index(self->homes,i); if (h->registration_id) { g_dbus_connection_unregister_object(connection,h->registration_id); h->registration_id=0; } }
+        for (guint i=0;i<self->homes->len;i++) {
+            HomeEntry *h=g_ptr_array_index(self->homes,i);
+            if (h->name_registration_id) {
+                g_dbus_connection_unregister_object(connection,h->name_registration_id);
+                h->name_registration_id=0;
+            }
+            if (h->uid_registration_id) {
+                g_dbus_connection_unregister_object(connection,h->uid_registration_id);
+                h->uid_registration_id=0;
+            }
+        }
         g_hash_table_remove_all(self->homes_by_uid); g_ptr_array_set_size(self->homes,0); g_clear_object(&self->connection); return FALSE;
     }
     endpwent(); rcl_nss_unlock(); return TRUE;
