@@ -495,7 +495,7 @@ test_home_by_name(Fixture *fixture, gconstpointer data)
     g_assert_nonnull(reply);
     path_value = g_variant_get_child_value(reply, 6);
     path = g_variant_get_string(path_value, NULL);
-    g_assert_true(g_str_has_prefix(path, "/org/freedesktop/home1/home/_"));
+    g_assert_cmpstr(path, ==, "/org/freedesktop/home1/home/root");
     g_variant_unref(path_value);
     g_variant_unref(reply);
 }
@@ -507,13 +507,25 @@ test_home_by_uid(Fixture *fixture, gconstpointer data)
     GError *error = NULL;
     GVariant *reply = call_manager(fixture, "GetHomeByUID",
         g_variant_new("(u)", 0u), G_VARIANT_TYPE("(ssussso)"), &error);
-    GVariant *name_value;
+    GVariant *name_value, *path_value;
+    const gchar *path;
     (void) data;
 
     g_assert_no_error(error);
     g_assert_nonnull(reply);
     name_value = g_variant_get_child_value(reply, 0);
     g_assert_cmpstr(g_variant_get_string(name_value, NULL), ==, "root");
+    path_value = g_variant_get_child_value(reply, 6);
+    path = g_variant_get_string(path_value, NULL);
+    g_assert_cmpstr(path, ==, "/org/freedesktop/home1/home/0");
+    GVariant *property = g_dbus_connection_call_sync(fixture->client, BUS_NAME, path,
+        "org.freedesktop.DBus.Properties", "Get",
+        g_variant_new("(ss)", "org.freedesktop.home1.Home", "UserName"),
+        G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, 5000, NULL, &error);
+    g_assert_no_error(error);
+    g_assert_nonnull(property);
+    g_variant_unref(property);
+    g_variant_unref(path_value);
     g_variant_unref(name_value);
     g_variant_unref(reply);
 }
