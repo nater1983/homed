@@ -135,7 +135,8 @@ static void return_user_record_by_pid(GDBusMethodInvocation *inv, const struct p
     g_variant_builder_add(&b, "{sv}", "homeDirectory", g_variant_new_string(pw->pw_dir ? pw->pw_dir : ""));
     g_variant_builder_add(&b, "{sv}", "shell", g_variant_new_string(rcl_nss_user_shell(pw)));
     g_variant_builder_add(&b, "{sv}", "service", g_variant_new_string("nss"));
-    g_variant_builder_add(&b, "{sv}", "disposition", g_variant_new_string("regular"));
+    g_variant_builder_add(&b, "{sv}", "disposition",
+                          g_variant_new_string(rcl_nss_user_disposition(pw)));
     /* NSS has no managed-storage, binding, secret, or signature metadata. */
     g_dbus_method_invocation_return_value(inv, g_variant_new("(a{sv}b)", &b, TRUE));
 }
