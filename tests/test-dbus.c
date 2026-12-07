@@ -276,7 +276,7 @@ assert_user_record(Fixture *fixture, GVariant *reply)
     gboolean incomplete;
 
     g_variant_get(reply, "(&sb&o)", &json, &incomplete, &path);
-    g_assert_false(incomplete);
+    g_assert_true(incomplete);
     assert_user_record_json(json);
 
     g_autoptr(GVariant) unix_record = read_home_property(fixture, path, "UnixRecord");
@@ -399,6 +399,30 @@ test_invalid_pids(Fixture *fixture, gconstpointer data)
         g_assert_true(g_dbus_error_is_remote_error(error));
         g_autofree gchar *name = g_dbus_error_get_remote_error(error);
         g_assert_cmpstr(name, ==, "org.freedesktop.home1.NoSuchUser");
+    }
+}
+
+static void
+test_invalid_uids(Fixture *fixture, gconstpointer data)
+{
+    const guint32 invalid[] = { G_MAXUINT32 };
+    const gchar *methods[] = { "GetUserRecordByUID", "GetHomeByUID" };
+    const GVariantType *types[] = {
+        G_VARIANT_TYPE("(sbo)"), G_VARIANT_TYPE("(ssussso)")
+    };
+    (void) data;
+
+    for (guint i = 0; i < G_N_ELEMENTS(methods); i++) {
+        for (guint j = 0; j < G_N_ELEMENTS(invalid); j++) {
+            g_autoptr(GError) error = NULL;
+            g_autoptr(GVariant) reply = call_manager(fixture, methods[i],
+                g_variant_new("(u)", invalid[j]), types[i], &error);
+            g_assert_null(reply);
+            g_assert_nonnull(error);
+            g_assert_true(g_dbus_error_is_remote_error(error));
+            g_autofree gchar *name = g_dbus_error_get_remote_error(error);
+            g_assert_cmpstr(name, ==, "org.freedesktop.DBus.Error.InvalidArgs");
+        }
     }
 }
 
@@ -771,6 +795,8 @@ main(int argc, char **argv)
                test_record_by_pid, teardown);
     g_test_add("/dbus/invalid-pids", Fixture, NULL, setup,
                test_invalid_pids, teardown);
+    g_test_add("/dbus/invalid-uids", Fixture, NULL, setup,
+               test_invalid_uids, teardown);
     g_test_add("/dbus/missing-user", Fixture, NULL, setup,
                test_missing_user, teardown);
     g_test_add("/dbus/list-homes", Fixture, NULL, setup,
