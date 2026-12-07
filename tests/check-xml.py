@@ -86,4 +86,16 @@ for path in sys.argv[1:]:
             prop = home.find(f"property[@name='{name}']")
             if prop is None or prop.get("type") != signature or prop.get("access") != "read":
                 raise SystemExit(f"expected read-only Home.{name} with type {signature}")
+        expected_annotations = {
+            "UserName": "const",
+            "State": "false",
+            "UserRecord": "invalidates",
+        }
+        annotation_name = "org.freedesktop.DBus.Property.EmitsChangedSignal"
+        for name, expected in expected_annotations.items():
+            prop = home.find(f"property[@name='{name}']")
+            annotation = prop.find(f"annotation[@name='{annotation_name}']")
+            if annotation is None or annotation.get("value") != expected:
+                raise SystemExit(
+                    f"Home.{name} EmitsChangedSignal must be {expected!r}")
     print(f"valid XML: {path}")
