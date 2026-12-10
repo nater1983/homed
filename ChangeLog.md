@@ -2,8 +2,15 @@
 
 ## Unreleased
 
+## 0.4.rc2 — Release candidate (2026-12-09)
+
+- Align the Meson project version, daemon runtime metadata, `homectl --version`, SlackBuild package default, and manual pages at `0.4.rc2`. Meson supplies the compiled version used by Varlink `GetInfo`, the startup log, and the client.
 - Keep D-Bus `GetUserRecordByPID` account disposition consistent with UID/name lookups by sharing NSS classification for intrinsic, system, and regular accounts; add a regression assertion.
-- Runtime validation: user reports ten consecutive days of reliable operation on the Slackware host `dad` as of 2026-12-06. This records field experience and does not replace the release test suite or final security review.
+- Extend live Slackware validation of D-Bus manager lookups, name/UID Home object paths and properties, PID lookup, missing-home errors, and rejection of unsupported lifecycle operations.
+- Validate Varlink user and group records by name and numeric ID, matching and conflicting selectors, missing records, service validation, malformed parameters, interface introspection, and unsupported enumeration.
+- Verify Varlink membership success and negative cases, including supplementary-group membership, against native `getent` and `id` results.
+- Record the live validation as an installed-runtime check; it supplements but does not replace the automated test suite, sanitizer runs, or final release review.
+- Runtime validation: user reports ten consecutive days of reliable operation on the Slackware host `dad` as of 2026-12-06.
 
 ## 0.4.rc1 — 2026-11-26
 

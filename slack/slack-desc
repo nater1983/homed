@@ -2,15 +2,13 @@
 # The "handy ruler" below makes it easier to edit this file.
 
          |-----handy-ruler------------------------------------------------------|
-homed: homed (org.freedesktop.home1 D-Bus service)
+homed: homed (NSS-backed home1 compatibility service)
 homed:
-homed: A non-systemd compatibility service for org.freedesktop.home1.
-homed: Built using GLib/GIO, Meson, and Polkit, following the hostnamed
-homed: project conventions. This initial release supports read-only home
-homed: account lookups from the system NSS/passwd database.
+homed: A non-systemd D-Bus and Varlink compatibility service for NSS accounts.
+homed: Provides read-only org.freedesktop.home1 lookups and the
+homed: io.systemd.UserDatabase interface for users, groups, and memberships.
+homed: Includes an optional read-only homectl client.
 homed:
-homed: This is not yet a complete systemd-homed replacement and does not
-homed: implement encrypted home storage or home activation/management.
-homed:
-homed:
+homed: Does not manage home storage, encryption, activation, or account
+homed: creation. Use Slackware's existing account and home-directory tools.
 homed:

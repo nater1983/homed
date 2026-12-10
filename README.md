@@ -218,6 +218,18 @@ PID after the previous instance exited; both user and group records were
 readable after activation. These are runtime observations, not a substitute
 for final regression and sanitizer testing.
 
+Additional live validation for the 0.4.rc2 candidate on Slackware covered D-Bus
+lookups by name, UID, and PID; both name- and numeric-UID Home object paths;
+read-only Home properties; missing identities; and rejection of unsupported
+home lifecycle methods. Varlink checks covered user and group lookups by name
+and numeric ID, matching and conflicting selectors, missing records, invalid
+service names and request parameters, interface introspection, and unsupported
+enumeration. Membership lookups were checked for both positive and negative
+user/group pairs, including the `wheel` supplementary group. The tested
+records and memberships agreed with the host's native `getent` and `id`
+results. These manual checks supplement, rather than replace, the automated
+test suite and release-build verification.
+
 `userdbctl --service=io.systemd.Home user nathan` displayed supplementary
 groups twice in the tested environment. Debug logging showed an initial
 membership list before the Varlink `GetMemberships` responses, followed by

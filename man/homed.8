@@ -1,4 +1,4 @@
-.TH HOMED 8 "November 2026" "homed 0.4.rc1" "System Administration"
+.TH HOMED 8 "December 2026" "homed 0.4.rc2" "System Administration"
 .SH NAME
 homed \- NSS-backed org.freedesktop.home1 D-Bus and Varlink compatibility service
 .SH SYNOPSIS
@@ -86,10 +86,13 @@ The D-Bus interface reports service
 .BR nss ;
 the Varlink interface identifies its provider as
 .BR io.systemd.Home .
-Name and UID lookups return false for the
+Name and UID lookups return true for the
 .I incomplete
-output because no privileged fields are redacted. The PID extension retains
-its original incomplete flag. An empty name in either name-based Manager
+output because NSS records do not include the privileged section used by
+systemd-homed. The Home object's
+.B UserRecord
+property likewise reports an incomplete record. The homed-specific PID
+extension returns its NSS record dictionary and incomplete flag. An empty name in either name-based Manager
 lookup selects the calling user's NSS account.
 .TP
 .B AutoLogin

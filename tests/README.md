@@ -113,3 +113,27 @@ is owned by root and has mode `0666`.
 ```sh
 stat -c '%a %U:%G %n' /run/systemd/userdb/io.systemd.Home
 ```
+
+
+## Release-candidate installed-runtime validation
+
+The installed-runtime checks above are manual checks, separate from the
+isolated Meson test suite. The 0.4.rc2 candidate was additionally exercised
+on Slackware with the system D-Bus, the installed daemon, and the production
+Varlink socket. The checks covered:
+
+- D-Bus manager lookups by name, UID, and PID; Home objects reached by name
+  and numeric UID; identity properties; missing-account errors; and
+  unsupported lifecycle methods.
+- Varlink user and group records by name and numeric ID, matching and
+  conflicting selectors, nonexistent records, service-name enforcement,
+  malformed parameter types, unknown parameters, interface descriptions,
+  and enumeration rejection.
+- Varlink membership pairs for both existing and nonexistent relationships,
+  including a supplementary group, compared with native `getent` and `id`
+  output.
+
+Run the installed-runtime checks on a test host. They use the production
+system bus and Varlink socket and should not be run as though they were
+isolated unit tests. The manual results do not replace a fresh clean build,
+the complete Meson test suite, sanitizer testing, or release review.
