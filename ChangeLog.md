@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.4.rc3 — Release candidate (2026-12-11)
+
+- Correct the release version metadata after the 0.4.rc2 release was published with an incorrect version. This candidate is intended to keep the project version, daemon runtime version, `homectl --version`, Varlink `GetInfo`, SlackBuild package default, and manual-page version aligned at `0.4.rc3`.
+- No functional changes are intended relative to 0.4.rc2; this release candidate corrects the reported versioning issue.
+
 ## 0.4.rc2 — Release candidate (2026-12-09)
 
 - Align the Meson project version, daemon runtime metadata, `homectl --version`, SlackBuild package default, and manual pages at `0.4.rc2`. Meson supplies the compiled version used by Varlink `GetInfo`, the startup log, and the client.
